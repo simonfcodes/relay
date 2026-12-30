@@ -1,0 +1,30 @@
+[project]
+name = "api"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Simon Fraser", email = "simonfraser87@outlook.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.170.4",
+    "psycopg[binary]>=3.3.11",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+api = "api:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
