@@ -1,13 +1,111 @@
-import os
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
 
-import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
-app = FastAPI(title="Relay API")
-DATABASE_URL = os.environ["DATABASE_URL"]
+from app.db import get_conn, init_db
+from app.state_machine import (
+    InvalidTransitionError,
+    TicketStatus,
+    allowed_transitions,
+    assert_can_transition,
+)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    init_db()
+    yield
+
+
+app = FastAPI(title="Relay API", lifespan=lifespan)
+
+class CreateTicketRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = ""
+
+
+class TransitionRequest(BaseModel):
+    target_status: TicketStatus
+
+
+class TicketResponse(BaseModel):
+    id: UUID
+    title: str
+    description: str
+    status: TicketStatus
+    allowed_transitions: list[TicketStatus]
+    created_at: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
+
+
+def to_response(row: dict[str, Any]) -> TicketResponse: 
+    status = TicketStatus(row["status"])
+    return TicketResponse(
+        **row,
+        allowed_transitions=allowed_transitions(status),
+    )
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    with psycopg.connect(DATABASE_URL) as conn:
+    with get_conn() as conn:
         conn.execute("SELECT 1")
     return {"status": "ok", "db": "connected"}
+
+
+@app.post("/tickets", status_code=201,response_model=TicketResponse)
+def create_ticket(body: CreateTicketRequest) -> TicketResponse: 
+    ticket_id = uuid4()
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO tickets (id, title, description, status)
+            VALUES (%s, %s, %s, %s)
+            RETURNING *
+            """,
+            (ticket_id, body.title, body.description, TicketStatus.OPEN.value),
+        ).fetchone()
+    return to_response(row)
+
+
+@app.get("/tickets", response_model=list[TicketResponse])
+def list_tickets() -> list[TicketResponse]:
+    with get_conn() as conn: 
+        rows = conn.execute("SELECT * FROM tickets ORDER BY created_at DESC").fetchall()
+    return [to_response(row) for row in rows]
+
+
+@app.post("/tickets/{ticket_id}/transition", response_model=TicketResponse)
+def transition_ticket(ticket_id: UUID, body: TransitionRequest) -> TicketResponse:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM tickets WHERE id = %s FOR UPDATE",
+            (ticket_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Ticket not found.")
+
+        current = TicketStatus(row["status"])
+        try: 
+            assert_can_transition(current, body.target_status)
+        except InvalidTransitionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+        updated = conn.execute(
+            """
+            UPDATE tickets 
+            SET status = %s,
+                updated_at = now(),
+                resolved_at = CASE WHEN %s = 'resolved' THEN now() ELSE resolved_at END
+            WHERE id = %s
+            RETURNING *
+            """,
+            (body.target_status.value, body.target_status.value, ticket_id),
+        ).fetchone()
+    return to_response(updated)

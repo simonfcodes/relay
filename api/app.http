@@ -1,0 +1,19 @@
+@HostAddress = http://localhost:8000
+
+POST {{HostAddress}}/tickets
+Content-Type: application/json
+
+{  
+  "title": "Sample Ticket",
+  "description": "This is a sample ticket."
+}
+
+###
+
+@ticket_id = 99ca7f89-b9c0-4af8-be19-0896e92e126d
+POST {{HostAddress}}/tickets/{{ticket_id}}/transition
+Content-Type: application/json
+
+{
+  "target_status": "in_progress"
+}
