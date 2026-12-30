@@ -1,7 +1,7 @@
 import json
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -20,7 +20,7 @@ LEASE_SECONDS = 30;
 def claim_next_event() -> dict[str, Any] | None:
     """Grab one due pending event atomically without colliding with other workers.
     """
-    lease_until = datetime.now(timezone.utc) + timedelta(seconds=LEASE_SECONDS)
+    lease_until = datetime.now(UTC) + timedelta(seconds=LEASE_SECONDS)
     with get_conn() as conn:
         event = conn.execute(
             """
@@ -86,7 +86,7 @@ def record_failure(event_id: UUID, attempts: int, error: str) -> None:
             print(f"[dead_letter] {event_id} after {attempts} attempts: ({error})", flush=True)
         else: 
             delay_seconds = 2 ** attempts
-            next_attempt = datetime.now(timezone.utc) + timedelta(seconds=delay_seconds)
+            next_attempt = datetime.now(UTC) + timedelta(seconds=delay_seconds)
             conn.execute(
                 """
                 UPDATE outbox_events
