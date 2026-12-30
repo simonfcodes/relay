@@ -7,3 +7,18 @@ CREATE TABLE IF NOT EXISTS tickets (
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     resolved_at TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS outbox_events (
+    id               UUID PRIMARY KEY,
+    event_type       TEXT NOT NULL,
+    payload          JSONB NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending'
+                     CHECK (status in ('pending', 'delivered', 'dead_letter')),
+    attempts         INT NOT NULL DEFAULT 0,
+    next_attempt_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    claimed_at       TIMESTAMPTZ,
+    lease_expires_at TIMESTAMPTZ,
+    last_error       TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    delivered_at     TIMESTAMPTZ
+);

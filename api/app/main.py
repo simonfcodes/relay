@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from app.db import get_conn, init_db
@@ -108,4 +109,28 @@ def transition_ticket(ticket_id: UUID, body: TransitionRequest) -> TicketRespons
             """,
             (body.target_status.value, body.target_status.value, ticket_id),
         ).fetchone()
+        event_id = uuid4()
+        payload = {
+            "event_id": str(event_id),
+            "event_type": "ticket.transitioned",
+            "ticket_id": str(ticket_id),
+            "from_status": current.value,
+            "to_status": body.target_status.value,
+            "occurred_at": updated["updated_at"].isoformat(),
+        }
+        conn.execute(
+            """
+            INSERT INTO outbox_events (id, event_type, payload)
+            VALUES (%s, %s, %s)
+            """,
+            (event_id, "ticket.transitioned", Jsonb(payload)),
+        )
     return to_response(updated)
+
+
+@app.get("/outbox")
+def list_outbox() -> list[dict[str, Any]]:
+    with get_conn() as conn: 
+        return conn.execute(
+            "SELECT * FROM outbox_events ORDER BY created_at DESC"
+        ).fetchall()
