@@ -10,6 +10,29 @@ services:
         condition: service_healthy
     volumes: 
       - ./api/app:/app/app
+  receiver:
+    build: ./receiver
+    ports: 
+      - "8001:8001"
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      FAIL_RATE: "0.5"
+    volumes:
+      - ./receiver/app:/app/app
+  worker:
+    build: ./api
+    command: ["uv", "run", "--no-dev", "python", "-m", "app.worker"]
+    environment: 
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      WEBHOOK_URL: http://receiver:8001/webhook
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
+      receiver:
+        condition: service_started
+    volumes: 
+      - ./api/app:/app/app
   db:     
     image: postgres:17
     environment: 
