@@ -1,0 +1,22 @@
+[project]
+name = "receiver"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Simon Fraser", email = "simonfraser87@outlook.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.170.8",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+receiver = "receiver:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
