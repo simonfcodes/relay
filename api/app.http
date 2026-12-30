@@ -4,13 +4,13 @@ POST {{HostAddress}}/tickets
 Content-Type: application/json
 
 {  
-  "title": "Sample Ticket",
+  "title": "Sample Ticket 23",
   "description": "This is a sample ticket."
 }
 
 ###
 
-@ticket_id = a5546c86-e4fd-48d9-88b2-c8d676db1b3f
+@ticket_id = 84804809-44f4-4b5d-b2d3-75d457ee01e0
 POST {{HostAddress}}/tickets/{{ticket_id}}/transition
 Content-Type: application/json
 

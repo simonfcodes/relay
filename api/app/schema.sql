@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS outbox_events (
     event_type       TEXT NOT NULL,
     payload          JSONB NOT NULL,
     status           TEXT NOT NULL DEFAULT 'pending'
-                     CHECK (status in ('pending', 'delivered', 'dead_letter')),
+                     CHECK (status in ('pending', 'processing', 'delivered', 'dead_letter')),
     attempts         INT NOT NULL DEFAULT 0,
     next_attempt_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     claimed_at       TIMESTAMPTZ,
