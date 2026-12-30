@@ -4,8 +4,9 @@ from app.state_machine import (
     InvalidTransitionError,
     TicketStatus,
     allowed_transitions,
-    assert_can_transition
+    assert_can_transition,
 )
+
 
 @pytest.mark.parametrize(
     ("current", "target"),
