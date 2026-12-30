@@ -10,10 +10,14 @@ Content-Type: application/json
 
 ###
 
-@ticket_id = 99ca7f89-b9c0-4af8-be19-0896e92e126d
+@ticket_id = a5546c86-e4fd-48d9-88b2-c8d676db1b3f
 POST {{HostAddress}}/tickets/{{ticket_id}}/transition
 Content-Type: application/json
 
 {
   "target_status": "in_progress"
 }
+
+###
+
+GET {{HostAddress}}/outbox
