@@ -33,3 +33,24 @@ jobs:
 
       - name: Run tests with pytest
         run: uv run pytest
+  receiver: 
+    name: Receiver (lint)
+    runs-on: ubuntu-latest
+    defaults: 
+      run: 
+        working-directory: receiver
+    steps: 
+      - name: Checkout repo
+        uses: actions/checkout@v4
+      
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with: 
+          enable-cache: true
+          cache-dependency-glob: receiver/uv.lock
+      
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint with ruff
+        run: uv run ruff check .

@@ -134,3 +134,29 @@ def list_outbox() -> list[dict[str, Any]]:
         return conn.execute(
             "SELECT * FROM outbox_events ORDER BY created_at DESC"
         ).fetchall()
+
+@app.post("/outbox/{event_id}/replay")
+def replay_outbox_event(event_id: UUID) -> dict[str, Any]:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, status FROM outbox_events WHERE id = %s FOR UPDATE", (event_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Outbox event not found.")
+        if row["status"] != 'dead_letter':
+            raise HTTPException(status_code=409, detail=f"Only dead letter events can be replayed (current status: {row['status']}).")
+        updated = conn.execute(
+            """
+            UPDATE outbox_events
+            SET status = 'pending', 
+                attempts = 0,
+                next_attempt_at = now(),
+                claimed_at = NULL,
+                lease_expires_at = NULL,
+                last_error = NULL
+            WHERE id = %s
+            RETURNING *
+            """,
+            (event_id,),
+        ).fetchone()
+        return updated

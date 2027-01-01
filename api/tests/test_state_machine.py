@@ -1,4 +1,5 @@
 import pytest
+
 from app.state_machine import (
     InvalidTransitionError,
     TicketStatus,
