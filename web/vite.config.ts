@@ -4,4 +4,16 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:8000",
+        rewrite: (path) => path.replace(/^\/api/, ""),        
+      },
+      "/receiver": {
+        target: "http://localhost:8001",
+        rewrite: (path) => path.replace(/^\/receiver/, ""),
+      }
+    }
+  }
 })
