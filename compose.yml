@@ -50,5 +50,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  web: 
+    build: ./web
+    ports:
+      - "3000:80"
+    depends_on: 
+      - api
+      - receiver
 volumes: 
   pgdata:
