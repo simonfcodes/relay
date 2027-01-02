@@ -5,15 +5,20 @@ import random
 import time
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 
 app = FastAPI(title="Relay Mock Receiver")
 
 WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]
-FAIL_RATE = float(os.environ.get("FAIL_RATE", "0.0"))
 MAX_AGE_SECONDS = 300
+
+config = {"fail_rate": float(os.environ.get("FAIL_RATE", "0.0"))}
 
 seen_event_ids: set[str] = set()
 received_events: list[dict] = []
+
+class ConfigUpdate(BaseModel): 
+    fail_rate: float = Field(ge=0.0, le=1.0)
 
 def verify_signature(timestamp: str, raw_body: bytes, provided: str) -> bool:
     message = f"{timestamp}.".encode() + raw_body
@@ -38,7 +43,7 @@ async def receive_webhook(
     if not verify_signature(x_timestamp, raw_body, x_signature):
         raise HTTPException(status_code=401, detail="Invalid signature.")
 
-    if random.random() < FAIL_RATE:
+    if random.random() < config["fail_rate"]:
         raise HTTPException(status_code=500, detail="Simulated downstream failure")
 
     if x_event_id in seen_event_ids:
@@ -53,4 +58,12 @@ async def receive_webhook(
 @app.get("/events")
 def list_received() -> list[dict]:
     return received_events
-    
+
+@app.get("/config")
+def get_config() -> dict[str, float]:
+    return config
+
+@app.put("/config")
+def update_config(body: ConfigUpdate) -> dict[str, float]:
+    config["fail_rate"] = body.fail_rate
+    return config

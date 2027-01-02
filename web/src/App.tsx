@@ -13,20 +13,24 @@ export default function App() {
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [outbox, setOutbox] = useState<OutboxEvent[]>([])
     const [received, setReceived] = useState<ReceivedEvent[]>([])
+    const [failRate, setFailRate] = useState<number>(0)
     const [title, setTitle] = useState("")
     const [error, setError] = useState<string | null>(null)
 
     const refreshAll = useCallback(async () => {
         try {
-            const [tRes, oRes, rRes] = await Promise.all([
+            const [tRes, oRes, rRes, cRes] = await Promise.all([
                 fetch("/api/tickets"),
                 fetch("/api/outbox"),
-                fetch("/receiver/events")
+                fetch("/receiver/events"),
+                fetch("/receiver/config")
             ])
-            if (!tRes.ok || !oRes.ok || !rRes.ok) throw new Error("Failed to fetch data")
+            if (!tRes.ok || !oRes.ok || !rRes.ok || !cRes.ok) throw new Error("Failed to fetch data")
             setTickets(await tRes.json())
             setOutbox(await oRes.json())
             setReceived(await rRes.json())
+            const cfg: { fail_rate: number } = await cRes.json()
+            setFailRate(cfg.fail_rate)            
             setError(null)
 
         } catch (err) {
@@ -54,6 +58,19 @@ export default function App() {
         } 
         setTitle("")
         await refreshAll()
+    }
+    
+    async function setReceiverFailRate(rate: number) {
+        const res = await fetch("/receiver/config", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fail_rate: rate })
+        })
+        if (!res.ok) {
+            setError(`Could not update fail rate (${res.status})`)
+            return
+        }
+        setFailRate(rate)
     }
 
     async function transitionTicket(ticketId: string, target: TicketStatus) {
@@ -131,6 +148,13 @@ export default function App() {
 
                 <section>
                     <h2>Receiver ({received.length})</h2>
+                    <div style={{ display: "flex", gap: "0.25rem", marginBottom: "0.5rem" }}>
+                        {[0, 0.5, 1].map((rate) => (
+                            <button key={rate} onClick={() => setReceiverFailRate(rate)} style={{ fontWeight: failRate === rate ? "bold" : "normal" }}>
+                                Fail {rate * 100}%
+                            </button>
+                        ))}
+                    </div>
                     {received.map((ev) => (
                         <div key={ev.event_id} style={{ border: "1px solid #ccc", padding: "0.75rem", marginBottom: "0.5rem", borderRadius: 6 }}>
                             <div style={{ fontSize: "0.8rem", wordBreak: "break-all" }}>{ev.event_id}</div>
